@@ -1,0 +1,31 @@
+{
+    "$schema": "vendor/pushinbr/pam-native-plugin-kit/resources/pam-native.idl.schema.json",
+    "version": 1,
+    "namespace": "Pam.Integrity",
+    "enums": {
+        "IntegrityStatus": {
+            "Done": 1,
+            "Unavailable": 2,
+            "Failed": 3
+        }
+    },
+    "records": {
+        "PrepareRequest": {
+            "cloudProjectNumber": "int"
+        },
+        "TokenRequest": {
+            "requestHash": "string"
+        },
+        "KeyRequest": {
+            "keyId": "string",
+            "clientDataHash": "string"
+        },
+        "IntegrityAnswer": {
+            "status": "IntegrityStatus",
+            "value": "string?",
+            "supported": "bool?",
+            "error": "string?",
+            "code": "int?"
+        }
+    }
+}
