@@ -45,9 +45,10 @@ class IntegrityModuleDeviceTest {
     fun withoutThePlayStorePrepareIsATypedUnavailableAnswer() {
         val answer = call("prepare", mapOf("cloudProjectNumber" to WireValue.Integer(PROJECT)))
 
-        assertEquals(WireValue.Integer(2), answer["status"])
+        // The whole answer in the message: the job log shows nothing else of what Play said.
+        assertEquals("prepare answered $answer", WireValue.Integer(2), answer["status"])
         val error = (answer["error"] as WireValue.Text).value
-        assertTrue("Play's reason: $error", error in setOf("PLAY_STORE_NOT_FOUND", "API_NOT_AVAILABLE", "PLAY_SERVICES_NOT_FOUND"))
+        assertTrue("Play's reason: $answer", error in setOf("PLAY_STORE_NOT_FOUND", "API_NOT_AVAILABLE", "PLAY_SERVICES_NOT_FOUND"))
         assertTrue("Play's code: ${answer["code"]}", ((answer["code"] as WireValue.Integer).value) < 0)
     }
 
@@ -55,16 +56,16 @@ class IntegrityModuleDeviceTest {
     fun aTokenWithoutAPrepareThatWorkedIsNotPrepared() {
         val answer = call("requestToken", mapOf("requestHash" to WireValue.Text("aGFzaA==")))
 
-        assertEquals(WireValue.Integer(3), answer["status"])
-        assertEquals(WireValue.Text("notPrepared"), answer["error"])
+        assertEquals("requestToken answered $answer", WireValue.Integer(3), answer["status"])
+        assertEquals("requestToken answered $answer", WireValue.Text("notPrepared"), answer["error"])
     }
 
     @Test
     fun androidSaysItIsSupportedAndRefusesAppAttest() {
         assertEquals(WireValue.Flag(true), call("isSupported", emptyMap())["supported"])
         val key = call("generateKey", emptyMap())
-        assertEquals(WireValue.Integer(2), key["status"])
-        assertEquals(WireValue.Text("otherPlatform"), key["error"])
+        assertEquals("generateKey answered $key", WireValue.Integer(2), key["status"])
+        assertEquals("generateKey answered $key", WireValue.Text("otherPlatform"), key["error"])
     }
 
     private companion object {
