@@ -1,0 +1,14 @@
+pam-native-integrity
+Copyright 2026 Pushin
+
+This product includes software developed by Pushin as part of the PAM
+ecosystem (https://github.com/push-in/pam), licensed under the Apache
+License, Version 2.0.
+
+The Android implementation calls the Play Integrity API library
+(com.google.android.play:integrity), which the application's build
+downloads from Google's Maven repository under the Play Integrity API Terms
+of Service. It is not redistributed here.
+
+The iOS implementation calls Apple's App Attest service (DeviceCheck
+framework), part of the iOS SDK.
