@@ -34,7 +34,8 @@ class PlayIntegrityFlowTest {
 
         override fun showDialog(request: StandardIntegrityDialogRequest): Task<Int> = throw UnsupportedOperationException()
     }
-    private val flow = PlayIntegrityFlow({ play }) { it.run() }
+    private var playStore = true
+    private val flow = PlayIntegrityFlow({ play }, { playStore }) { it.run() }
 
     /** A provider that answers each token request with the next scripted result, and records the hashes. */
     private class Provider(vararg results: () -> Task<StandardIntegrityToken>) : StandardIntegrityTokenProvider {
@@ -179,7 +180,7 @@ class PlayIntegrityFlowTest {
 
     @Test
     fun aManagerThatThrowsAnswersInsteadOfCrashing() {
-        val broken = PlayIntegrityFlow({ throw IllegalStateException("no Play") }) { it.run() }
+        val broken = PlayIntegrityFlow({ throw IllegalStateException("no Play") }, { true }) { it.run() }
         val answers = mutableListOf<IntegrityAnswer>()
         broken.prepare(PROJECT) { answers += it }
         assertEquals(listOf(IntegrityAnswer.failed(IntegrityAnswer.UNEXPECTED)), answers)
@@ -187,15 +188,44 @@ class PlayIntegrityFlowTest {
 
     @Test
     fun errorNamesFollowPlaysCodes() {
-        assertEquals(IntegrityAnswer.failed("GOOGLE_SERVER_UNAVAILABLE", -12), PlayIntegrityFlow.answerFor(standardException(-12)))
-        assertEquals(IntegrityAnswer.unavailable("PLAY_SERVICES_NOT_FOUND", -6), PlayIntegrityFlow.answerFor(standardException(-6)))
-        assertEquals(IntegrityAnswer.failed("StandardIntegrityErrorCode.-77", -77), PlayIntegrityFlow.answerFor(standardException(-77)))
-        assertEquals(IntegrityAnswer.failed("ApiException.8", 8), PlayIntegrityFlow.answerFor(ApiException(Status(8))))
-        assertEquals(IntegrityAnswer.failed(IntegrityAnswer.UNEXPECTED), PlayIntegrityFlow.answerFor(null))
-        assertEquals(AnswerStatus.UNAVAILABLE, PlayIntegrityFlow.answerFor(standardException(-1)).status)
+        assertEquals(IntegrityAnswer.failed("GOOGLE_SERVER_UNAVAILABLE", -12), PlayIntegrityFlow.answerFor(standardException(-12), installed))
+        assertEquals(IntegrityAnswer.unavailable("PLAY_SERVICES_NOT_FOUND", -6), PlayIntegrityFlow.answerFor(standardException(-6), installed))
+        assertEquals(IntegrityAnswer.failed("StandardIntegrityErrorCode.-77", -77), PlayIntegrityFlow.answerFor(standardException(-77), installed))
+        assertEquals(IntegrityAnswer.failed("ApiException.8", 8), PlayIntegrityFlow.answerFor(ApiException(Status(8)), installed))
+        assertEquals(IntegrityAnswer.failed(IntegrityAnswer.UNEXPECTED), PlayIntegrityFlow.answerFor(null, installed))
+        assertEquals(AnswerStatus.UNAVAILABLE, PlayIntegrityFlow.answerFor(standardException(-1), installed).status)
+    }
+
+    @Test
+    fun cannotBindIsUnavailableOnlyWithoutThePlayStore() {
+        // What Play said on the google_apis emulator (no Play Store), run 49157396152.
+        playStore = false
+        prepares.addLast(playError(StandardIntegrityErrorCode.CANNOT_BIND_TO_SERVICE))
+        assertEquals(listOf(IntegrityAnswer.unavailable("CANNOT_BIND_TO_SERVICE", -9)), prepare())
+
+        // With the Play Store, Google documents the code as transient: retry with backoff.
+        playStore = true
+        prepares.addLast(playError(StandardIntegrityErrorCode.CANNOT_BIND_TO_SERVICE))
+        assertEquals(listOf(IntegrityAnswer.failed("CANNOT_BIND_TO_SERVICE", -9)), prepare())
+
+        // Other codes never ask, and do not change without the Play Store.
+        var asked = false
+        val absent = { asked = true; false }
+        assertEquals(IntegrityAnswer.failed("NETWORK_ERROR", -3), PlayIntegrityFlow.answerFor(standardException(-3), absent))
+        assertEquals(false, asked)
+    }
+
+    @Test
+    fun aTokenRequestThatCannotBindAlsoAsksForThePlayStore() {
+        prepared(Provider(playError(StandardIntegrityErrorCode.CANNOT_BIND_TO_SERVICE)))
+        prepare()
+        playStore = false
+
+        assertEquals(listOf(IntegrityAnswer.unavailable("CANNOT_BIND_TO_SERVICE", -9)), requestToken())
     }
 
     private companion object {
+        val installed = { true }
         const val PROJECT = 123456789012L
 
         /** Play's own exception; its constructor is package-private in 1.6.0. */

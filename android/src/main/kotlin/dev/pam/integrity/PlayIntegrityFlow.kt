@@ -19,9 +19,13 @@ import java.util.concurrent.Executor
  * Every Play callback, and so every answer, runs on [executor]; the module
  * calls in on that same thread (the main thread), which keeps the provider
  * confined to it.
+ *
+ * [playStoreInstalled] is asked only when Play could not bind to its service,
+ * to tell a device without the Play Store from a transient failure.
  */
 internal class PlayIntegrityFlow(
     private val manager: () -> StandardIntegrityManager,
+    private val playStoreInstalled: () -> Boolean,
     private val executor: Executor,
 ) {
     private var provider: StandardIntegrityTokenProvider? = null
@@ -55,7 +59,7 @@ internal class PlayIntegrityFlow(
                 val value = token.token()
                 onAnswer(if (value.isNullOrEmpty()) IntegrityAnswer.failed(IntegrityAnswer.UNEXPECTED) else IntegrityAnswer.done(value))
             } else {
-                onAnswer(answerFor(error))
+                onAnswer(answerFor(error, playStoreInstalled))
             }
         }
     }
@@ -69,11 +73,11 @@ internal class PlayIntegrityFlow(
         val task = try {
             manager().prepareIntegrityToken(prepareRequest)
         } catch (error: RuntimeException) {
-            return onAnswer(answerFor(error))
+            return onAnswer(answerFor(error, playStoreInstalled))
         }
         task.then(onAnswer) { prepared, error ->
             if (prepared == null) {
-                onAnswer(answerFor(error))
+                onAnswer(answerFor(error, playStoreInstalled))
             } else {
                 provider = prepared
                 cloudProjectNumber = number
@@ -122,11 +126,20 @@ internal class PlayIntegrityFlow(
             StandardIntegrityErrorCode.INTERNAL_ERROR to "INTERNAL_ERROR",
         )
 
-        fun answerFor(error: Exception?): IntegrityAnswer = when (error) {
+        /**
+         * Without the Play Store app, Play Integrity does not say
+         * PLAY_STORE_NOT_FOUND: it fails to bind to the Play Store's service and
+         * says CANNOT_BIND_TO_SERVICE, the same code Google documents as
+         * transient (an outdated Play Store, memory pressure). So that code is
+         * unavailable only when the Play Store is not installed and enabled.
+         */
+        fun answerFor(error: Exception?, playStoreInstalled: () -> Boolean): IntegrityAnswer = when (error) {
             is StandardIntegrityException -> {
                 val code = error.errorCode
                 val name = ERROR_NAMES[code] ?: "StandardIntegrityErrorCode.$code"
-                if (code in UNAVAILABLE) IntegrityAnswer.unavailable(name, code) else IntegrityAnswer.failed(name, code)
+                val unavailable = code in UNAVAILABLE ||
+                    (code == StandardIntegrityErrorCode.CANNOT_BIND_TO_SERVICE && !playStoreInstalled())
+                if (unavailable) IntegrityAnswer.unavailable(name, code) else IntegrityAnswer.failed(name, code)
             }
             is ApiException -> IntegrityAnswer.failed("ApiException.${error.statusCode}", error.statusCode)
             else -> IntegrityAnswer.failed(IntegrityAnswer.UNEXPECTED)

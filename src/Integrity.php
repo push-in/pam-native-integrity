@@ -53,7 +53,8 @@ final class Integrity
      * App Attest's own answer (false on the Simulator). On Android it is true
      * whenever the plugin is in the build: whether Google Play can answer is
      * only known by asking, and prepare() or requestToken() then rejects with
-     * an IntegrityUnavailable (PLAY_STORE_NOT_FOUND, API_NOT_AVAILABLE...).
+     * an IntegrityUnavailable (PLAY_STORE_NOT_FOUND, API_NOT_AVAILABLE, or
+     * CANNOT_BIND_TO_SERVICE on a device without the Play Store app).
      *
      * @return Thenable fulfills with a bool; false as well for a native host
      *                  without this plugin

@@ -106,8 +106,8 @@ A call rejects with one of two `IntegrityException` classes. Both carry the plat
 
 | Class | Meaning | Examples |
 | --- | --- | --- |
-| `IntegrityUnavailable` | This device or build cannot attest this way; asking again will not change it. Fall back to a flow without attestation | Android: `PLAY_STORE_NOT_FOUND` (-2), `API_NOT_AVAILABLE` (-1), `PLAY_SERVICES_NOT_FOUND` (-6). iOS: `featureUnsupported` (1) |
-| `IntegrityError` | The service failed this call. `isRetryable()` is true for the failures Google and Apple document as transient; retry those with exponential backoff | Android: `NETWORK_ERROR`, `TOO_MANY_REQUESTS`, `CLOUD_PROJECT_NUMBER_IS_INVALID`, `APP_UID_MISMATCH`... ([all codes](https://developer.android.com/google/play/integrity/error-codes)). iOS: `serverUnavailable`, `invalidKey` (generate and attest a new key), `invalidInput` |
+| `IntegrityUnavailable` | This device or build cannot attest this way; asking again will not change it. Fall back to a flow without attestation | Android: `PLAY_STORE_NOT_FOUND` (-2), `API_NOT_AVAILABLE` (-1), `PLAY_SERVICES_NOT_FOUND` (-6), and `CANNOT_BIND_TO_SERVICE` (-9) when the Play Store app is not installed or is disabled, which is what Play says on a device without it. iOS: `featureUnsupported` (1) |
+| `IntegrityError` | The service failed this call. `isRetryable()` is true for the failures Google and Apple document as transient; retry those with exponential backoff | Android: `NETWORK_ERROR`, `TOO_MANY_REQUESTS`, `CLOUD_PROJECT_NUMBER_IS_INVALID`, `APP_UID_MISMATCH`, `CANNOT_BIND_TO_SERVICE` with the Play Store installed... ([all codes](https://developer.android.com/google/play/integrity/error-codes)). iOS: `serverUnavailable`, `invalidKey` (generate and attest a new key), `invalidInput` |
 
 **Plugin reasons**, also the `Integrity::ERROR_*` constants (code 0):
 
@@ -141,7 +141,7 @@ Error codes Google or Apple add after the SDK the app was built with are never g
 - **Play prepares:** at most 5 a minute per app instance. Prepare once per run.
 - **App Attest:** attest a key once per install, then sign requests with assertions.
 - **Privacy:** the plugin logs nothing and sends nothing on its own; tokens go only to the PHP code that asked. Never put personal data in plain text in a `requestHash`: hash it.
-- **Nothing runs in the background**, no Android permission is added, and no iOS entitlement is required.
+- **Nothing runs in the background**, no Android permission is added, and no iOS entitlement is required. The plugin's Android manifest adds one package-visibility query, for the Play Store app (`com.android.vending`), so a device without it is told apart from a transient `CANNOT_BIND_TO_SERVICE`.
 
 <a id="testing"></a>
 ## <picture><img src=".github/assets/icons/code.svg" width="22" height="22" alt=""></picture> Testing

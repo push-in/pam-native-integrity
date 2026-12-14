@@ -1,6 +1,9 @@
 package dev.pam.integrity
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.google.android.play.core.integrity.IntegrityManagerFactory
@@ -19,7 +22,10 @@ class IntegrityModule(context: Context) : NativeModule {
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val flow by lazy {
-        PlayIntegrityFlow({ IntegrityManagerFactory.createStandard(appContext) }) { task -> main.post(task) }
+        PlayIntegrityFlow(
+            { IntegrityManagerFactory.createStandard(appContext) },
+            { playStoreInstalled(appContext) },
+        ) { task -> main.post(task) }
     }
 
     override fun invoke(method: String, payload: ByteArray, completion: ModuleCompletion) {
@@ -52,4 +58,23 @@ class IntegrityModule(context: Context) : NativeModule {
 
     private fun invalid(completion: ModuleCompletion) =
         completion.complete(ModuleResultStatus.FAILURE, "Invalid integrity payload".toByteArray())
+}
+
+/** The Play Store app's package; visible to the app through the plugin manifest's `<queries>`. */
+internal const val PLAY_STORE_PACKAGE = "com.android.vending"
+
+/** Whether the Play Store app is installed and enabled on this device. */
+internal fun playStoreInstalled(context: Context): Boolean {
+    val packages = context.packageManager
+    val info: ApplicationInfo = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packages.getApplicationInfo(PLAY_STORE_PACKAGE, PackageManager.ApplicationInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packages.getApplicationInfo(PLAY_STORE_PACKAGE, 0)
+        }
+    } catch (missing: PackageManager.NameNotFoundException) {
+        return false
+    }
+    return info.enabled
 }

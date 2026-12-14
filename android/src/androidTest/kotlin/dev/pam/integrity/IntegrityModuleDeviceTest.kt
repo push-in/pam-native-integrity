@@ -48,8 +48,15 @@ class IntegrityModuleDeviceTest {
         // The whole answer in the message: the job log shows nothing else of what Play said.
         assertEquals("prepare answered $answer", WireValue.Integer(2), answer["status"])
         val error = (answer["error"] as WireValue.Text).value
-        assertTrue("Play's reason: $answer", error in setOf("PLAY_STORE_NOT_FOUND", "API_NOT_AVAILABLE", "PLAY_SERVICES_NOT_FOUND"))
+        // Play 1.6.0 says CANNOT_BIND_TO_SERVICE there (run 49157396152); the module makes it unavailable.
+        assertTrue("Play's reason: $answer", error in setOf("CANNOT_BIND_TO_SERVICE", "PLAY_STORE_NOT_FOUND", "API_NOT_AVAILABLE", "PLAY_SERVICES_NOT_FOUND"))
         assertTrue("Play's code: ${answer["code"]}", ((answer["code"] as WireValue.Integer).value) < 0)
+    }
+
+    @Test
+    fun theEmulatorHasNoPlayStore() {
+        // The premise of the test above: a google_apis image, not google_apis_playstore.
+        assertEquals(false, playStoreInstalled(instrumentation.targetContext))
     }
 
     @Test
