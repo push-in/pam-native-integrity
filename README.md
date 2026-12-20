@@ -106,7 +106,7 @@ A call rejects with one of two `IntegrityException` classes. Both carry the plat
 
 | Class | Meaning | Examples |
 | --- | --- | --- |
-| `IntegrityUnavailable` | This device or build cannot attest this way; asking again will not change it. Fall back to a flow without attestation | Android: `PLAY_STORE_NOT_FOUND` (-2), `API_NOT_AVAILABLE` (-1), `PLAY_SERVICES_NOT_FOUND` (-6), and `CANNOT_BIND_TO_SERVICE` (-9) when the Play Store app is not installed or is disabled, which is what Play says on a device without it. iOS: `featureUnsupported` (1) |
+| `IntegrityUnavailable` | This device or build cannot attest this way; asking again will not change it. Fall back to a flow your server already accepts from a client that does not attest ([no answer is not a pass](#server-verification)) | Android: `PLAY_STORE_NOT_FOUND` (-2), `API_NOT_AVAILABLE` (-1), `PLAY_SERVICES_NOT_FOUND` (-6), and `CANNOT_BIND_TO_SERVICE` (-9) when the Play Store app is not installed or is disabled, which is what Play says on a device without it. iOS: `featureUnsupported` (1) |
 | `IntegrityError` | The service failed this call. `isRetryable()` is true for the failures Google and Apple document as transient; retry those with exponential backoff | Android: `NETWORK_ERROR`, `TOO_MANY_REQUESTS`, `CLOUD_PROJECT_NUMBER_IS_INVALID`, `APP_UID_MISMATCH`, `CANNOT_BIND_TO_SERVICE` with the Play Store installed... ([all codes](https://developer.android.com/google/play/integrity/error-codes)). iOS: `serverUnavailable`, `invalidKey` (generate and attest a new key), `invalidInput` |
 
 **Plugin reasons**, also the `Integrity::ERROR_*` constants (code 0):
@@ -133,6 +133,7 @@ Error codes Google or Apple add after the SDK the app was built with are never g
 
 - **Android:** decode the token with Google's `decodeIntegrityToken` ([decrypt and verify](https://developer.android.com/google/play/integrity/standard)), using a service account of the linked Cloud project. From PHP, [`google/apiclient`](https://packagist.org/packages/google/apiclient) has the `Playintegrity` service. Compare `requestDetails.requestHash` with your own hash of the request, then read the [verdicts](https://developer.android.com/google/play/integrity/verdicts) (`appIntegrity`, `deviceIntegrity`, `accountDetails`). Google rejects a token decoded many times (replay protection).
 - **iOS:** validate the attestation once and keep the key's public key and counter, then validate each assertion against them ([validating apps that connect to your server](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server)). The packages in [Evaluated packages](#evaluated-packages) can do this in PHP.
+- **No answer is not a pass.** The user of the device can make `IntegrityUnavailable` happen (on Android, disabling the Play Store is enough, no root needed). So the flow without attestation must be one your server already accepts from any client that does not attest (smaller limits, a second factor, manual review), never a way around the check.
 
 <a id="limits"></a>
 ## <picture><img src=".github/assets/icons/grid.svg" width="22" height="22" alt=""></picture> Limits and privacy
